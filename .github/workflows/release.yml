@@ -62,7 +62,6 @@ jobs:
       - id: build-lsp-server
         name: Build LSP Server
         run: |
-          cd lsp-server
           ${{ matrix.use_cross && 'cross' || 'cargo' }} build --target "${{ matrix.target }}" --release
 
       - id: create-archive
@@ -70,11 +69,11 @@ jobs:
         shell: bash
         run: |
           if [[ ${{ matrix.os }} == "windows-latest" ]]; then
-            cp "lsp-server/target/${{ matrix.target }}/release/phpstan-lsp-server.exe" "${{ matrix.binary_name }}"
+            cp "target/${{ matrix.target }}/release/phpstan-lsp-server.exe" "${{ matrix.binary_name }}"
             7z a "${{ matrix.binary_name }}.zip" "${{ matrix.binary_name }}"
             echo "ARCHIVE_PATH=${{ matrix.binary_name }}.zip" >> "$GITHUB_ENV"
           else
-            cp "lsp-server/target/${{ matrix.target }}/release/phpstan-lsp-server" "${{ matrix.binary_name }}"
+            cp "target/${{ matrix.target }}/release/phpstan-lsp-server" "${{ matrix.binary_name }}"
             tar -czf "${{ matrix.binary_name }}.tar.gz" "${{ matrix.binary_name }}"
             echo "ARCHIVE_PATH=${{ matrix.binary_name }}.tar.gz" >> "$GITHUB_ENV"
           fi
