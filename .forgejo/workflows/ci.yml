@@ -23,8 +23,8 @@ jobs:
 
       - id: clippy
         name: Run clippy
-        run: cargo zrl-lint-alltargets
+        run: cargo pls-lint-alltargets
 
       - id: buildem
         name: Build that shit
-        run: cargo zrl-build-alltargets
+        run: cargo pls-build-alltargets
