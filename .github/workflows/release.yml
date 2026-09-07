@@ -1,0 +1,86 @@
+name: Release that shit lol
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-lsp-server:
+    name: Build LSP Server
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            binary_name: phpstan-lsp-server-linux-x64
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-musl
+            binary_name: phpstan-lsp-server-linux-arm64
+            use_cross: true
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            binary_name: phpstan-lsp-server-macos-x64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            binary_name: phpstan-lsp-server-macos-arm64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            binary_name: phpstan-lsp-server-windows-x64.exe
+          - os: windows-latest
+            target: aarch64-pc-windows-msvc
+            binary_name: phpstan-lsp-server-windows-arm64.exe
+
+    steps:
+      - id: checkout
+        name: Checkout rep0
+        uses: actions/checkout@v7
+
+      - id: setup-rust
+        name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - id: setup-linux-x86_64-musl
+        name: Install musl-tools for Linux x86_64
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+
+      - id: setup-linux-aarch64-cross
+        name: Install cross for Linux aarch64
+        if: matrix.target == 'aarch64-unknown-linux-musl'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cross
+
+      - id: build-lsp-server
+        name: Build LSP Server
+        run: |
+          cd lsp-server
+          ${{ matrix.use_cross && 'cross' || 'cargo' }} build --target "${{ matrix.target }}" --release
+
+      - id: create-archive
+        name: Create archive
+        shell: bash
+        run: |
+          if [[ ${{ matrix.os }} == "windows-latest" ]]; then
+            cp "lsp-server/target/${{ matrix.target }}/release/phpstan-lsp-server.exe" "${{ matrix.binary_name }}"
+            7z a "${{ matrix.binary_name }}.zip" "${{ matrix.binary_name }}"
+            echo "ARCHIVE_PATH=${{ matrix.binary_name }}.zip" >> "$GITHUB_ENV"
+          else
+            cp "lsp-server/target/${{ matrix.target }}/release/phpstan-lsp-server" "${{ matrix.binary_name }}"
+            tar -czf "${{ matrix.binary_name }}.tar.gz" "${{ matrix.binary_name }}"
+            echo "ARCHIVE_PATH=${{ matrix.binary_name }}.tar.gz" >> "$GITHUB_ENV"
+          fi
+
+      - id: create-release
+        name: Create release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: ${{ env.ARCHIVE_PATH }}

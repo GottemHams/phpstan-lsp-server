@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+jobs:
+  lsp-server:
+    name: LSP Server
+    runs-on: docker
+    steps:
+      - id: checkout
+        name: Checkout rep0
+        uses: https://github.com/actions/checkout@v7
+
+      - id: setup-rust
+        name: Setup Rust
+        uses: https://github.com/dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - id: clippy
+        name: Run clippy
+        run: cargo zrl-lint-alltargets
+
+      - id: buildem
+        name: Build that shit
+        run: cargo zrl-build-alltargets

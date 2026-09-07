@@ -1,0 +1,6 @@
+[alias]
+pls-lint = "clippy -- -D warnings"
+pls-lint-alltargets = "clippy --all-targets -- -D warnings"
+
+pls-build-alltargets = "build --all-targets"
+pls-build-release = "build --release"
