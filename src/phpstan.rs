@@ -47,7 +47,7 @@ struct RunSettings {
 
 #[derive(Deserialize)]
 struct AnalysisFinding {
-	line: u32,
+	line: Option<u32>,
 	message: String,
 
 	// These may or may not exist depending on PHPStan version
@@ -245,28 +245,47 @@ impl<'a> Run<'a> {
 		let stdout = String::from_utf8_lossy(&output.stdout);
 		let stderr = String::from_utf8_lossy(&output.stderr);
 
-		// PHPStan might print some stats in plaintext on stderr even with the JSON output format, which we don't really need to log imo tbh fam
-		let stderr_lines: Vec<&str> = stderr.lines()
-			.filter(|line| !line.starts_with("Elapsed time:") && !line.starts_with("Used memory:"))
-			.collect();
+		// Sometimes files might be excluded, in which case we don't need to actively interrupt the user and we'll simply log it in the background instead
+		let mut analyse_skipped = false;
+
+		let mut stderr_lines: Vec<&str> = Vec::new();
+		for line in stderr.lines() {
+			if !analyse_skipped && line.contains("No files found to analyse") {
+				analyse_skipped = true;
+				stderr_lines.push(line);
+				continue;
+			}
+
+			// PHPStan might print some stats in plaintext on stderr even with the JSON output format, which we don't really need to log imo tbh fam
+			if !line.starts_with("Elapsed time:") && !line.starts_with("Used memory:") {
+				stderr_lines.push(line);
+			}
+		}
 
 		let stderr = stderr_lines.join("\n");
 		let has_stderr = !stderr.is_empty();
-		let diagnostics = self.parsem_output(&stdout, &file_content)
-			.map_err(|e| {
-				if has_stderr {
-					format!("{} Failed to parse output: {}\n{}", log_prefix, e, stderr)
-				}
-				else {
-					format!("{} Failed to parse output: {}", log_prefix, e)
-				}
-			})?;
+		let (diagnostics, warning) = if analyse_skipped {
+			(vec![], None)
+		}
+		else {
+			let diagnostics = self.parsem_output(&stdout, &file_content)
+				.map_err(|e| {
+					if has_stderr {
+						format!("{} Failed to parse output: {}\nStderr:\n{}", log_prefix, e, stderr)
+					}
+					else {
+						format!("{} Failed to parse output: {}", log_prefix, e)
+					}
+				})?;
+
+			let warning = self.parsem_warning(&stderr_lines);
+			(diagnostics, warning)
+		};
 
 		if has_stderr {
 			eprintln!("[WARN] {} Stderr is not empty:\n{}", log_prefix, stderr);
 		}
 
-		let warning = self.parsem_warning(&stderr_lines);
 		return Ok((diagnostics, warning));
 	}
 
@@ -305,14 +324,16 @@ impl<'a> Run<'a> {
 
 		if !result.errors.is_empty() {
 			let err_lines: Vec<String> = result.errors.iter().map(|err| format!("- {}", err)).collect();
-			return Err(format!("PHPStan returned global errors:\n{}", err_lines.join("\n")));
+			return Err(err_lines.join("\n"));
 		}
 
 		let line_ranges: Vec<(u32, u32)> = file_content.lines().map(| line| {
-			// We don't need to deal with the client encoding for `start`, as ASCII is always 1 "character" in any Unicode encoding (so the first non-whitespace character after that always **starts** at the same index)
-			let start = line.chars().position(|c| !c.is_ascii_whitespace()).unwrap_or(0);
-			let end = document_sync::lsp_strlen(line);
-			(start as u32, end)
+			// We don't need to deal with the client encoding for detecting whitespace, as ASCII is always 1 "character" in any Unicode encoding (so the first and last non-whitespace characters always **start** and **end** at the same indices)
+			let len = document_sync::lsp_strlen(line) as usize;
+			let line_butts = line.as_bytes();
+			let start = line_butts.iter().position(|b| !b.is_ascii_whitespace()).unwrap_or(0);
+			let end = len - line_butts.iter().rev().position(|b| !b.is_ascii_whitespace()).unwrap_or(len);
+			(start as u32, end as u32)
 		}).collect();
 
 		let diagnostics = result.files.values().flat_map(|file| {
@@ -324,7 +345,8 @@ impl<'a> Run<'a> {
 
 	fn finding_to_diagnostic(&self, finding: &AnalysisFinding, line_ranges: &[(u32, u32)]) -> Diagnostic {
 		// Note that `ignorable` defaults to `true`, because any version that doesn't pass this key would allow you to ignore everything anyway
-		let line_idx = finding.line.saturating_sub(1);
+		// A `null` line number can occur when the diagnostic affects the entire file, so we'll just highlight the first line instead xd
+		let line_idx = finding.line.unwrap_or(1).saturating_sub(1);
 		let msg = &finding.message;
 		let identifier = finding.identifier.as_deref().unwrap_or("");
 		let tip = finding.tip.as_deref().unwrap_or("");

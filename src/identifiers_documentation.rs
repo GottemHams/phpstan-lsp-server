@@ -39,7 +39,7 @@ impl IdentifiersDocumentation {
 		}
 
 		let http_client = reqwest::Client::builder()
-			.connect_timeout(Duration::from_secs(5))
+			.connect_timeout(Duration::from_secs(10))
 			.read_timeout(Duration::from_secs(10))
 			.timeout(Duration::from_secs(30))
 			.build()
@@ -89,6 +89,7 @@ impl IdentifiersDocumentation {
 			return None;
 		}
 
+		// For now there's only one source for documentation, so let's just keep it very simple for now xd
 		return Url::parse(&format!("https://phpstan.org/error-identifiers/{}", urlencoding::encode(identifier)))
 			.inspect_err(|e| eprintln!("[ERROR] [identifiers_documentation] Failed to parse the resulting URL for identifier '{}': {}", identifier, e))
 			.ok();
@@ -239,17 +240,18 @@ impl IdentifiersDocumentation {
 
 	async fn downloadem_list(&self, url: &str) -> Option<HashSet<String>> {
 		let response = self.inner.http_client.get(url).send().await
-			.inspect_err(|e| eprintln!("[ERROR] [identifiers_documentation] Failed to fetch list: {}\n{}", url, e))
+			.inspect_err(|e| eprintln!("[ERROR] [identifiers_documentation] Failed to fetch: {}\n{}", url, e))
 			.ok()?;
 
 		response.error_for_status_ref()
-			.inspect_err(|e| eprintln!("[ERROR] [identifiers_documentation] Failed to fetch list: {}\n{}", url, e))
+			.inspect_err(|e| eprintln!("[ERROR] [identifiers_documentation] Failed to fetch: {}\n{}", url, e))
 			.ok()?;
 
 		let body: serde_json::Map<String, serde_json::Value> = response.json().await
-			.inspect_err(|e| eprintln!("[ERROR] [identifiers_documentation] Failed to parse JSON from list: {}\n{}", url, e))
+			.inspect_err(|e| eprintln!("[ERROR] [identifiers_documentation] Failed to parse JSON from: {}\n{}", url, e))
 			.ok()?;
 
+		eprintln!("[INFO] [identifiers_documentation] Fetched {} identifiers from: {}", body.len(), url);
 		return Some(body.keys().cloned().collect());
 	}
 }
