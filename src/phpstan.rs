@@ -12,7 +12,7 @@ use tower_lsp::lsp_types::*;
 use crate::{LANGUAGE_SERVER_ID, document_sync, file_utils, identifiers_documentation};
 use identifiers_documentation::IdentifiersDocumentation;
 
-// Let's add some whitespace for the tip, to prevent multiple diagnostics on the same line from crowding each other too much in the "Project Diagnostics" view
+// Let's add some whitespace for the tip, to prevent multiple diagnostics on the same line from crowding each other too much in a "Project Diagnostics" view
 const TIP_PREFIX: &str = "\n    💡 Tip: ";
 const IGNORABLE_PREFIX: &str = "🛠️ ";
 
@@ -345,7 +345,7 @@ impl<'a> Run<'a> {
 
 	fn finding_to_diagnostic(&self, finding: &AnalysisFinding, line_ranges: &[(u32, u32)]) -> Diagnostic {
 		// Note that `ignorable` defaults to `true`, because any version that doesn't pass this key would allow you to ignore everything anyway
-		// A `null` line number can occur when the diagnostic affects the entire file, so we'll just highlight the first line instead xd
+		// A `null` line number can occur when the diagnostic affects the entire file, so we'll just report the first line instead xd
 		let line_idx = finding.line.unwrap_or(1).saturating_sub(1);
 		let msg = &finding.message;
 		let identifier = finding.identifier.as_deref().unwrap_or("");

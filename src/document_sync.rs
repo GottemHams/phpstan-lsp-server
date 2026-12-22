@@ -179,7 +179,7 @@ fn shiftem_diagnostic(change: &DocumentChange, tracked_diagnostic: &mut TrackedD
 	// Doing shit **exactly** up to the starting column of the diagnostic is a bit special:
 	// 1. If text is replaced, this still counts as "outside" the range and we will not invalidate the diagnostic
 	// 2. So conversely, for pure inserts we **will** invalidate the diagnostic, as you're expanding "into" the range
-	// 3. If only leading whitespace was added or replaced into the document, we'll need to republish to prevent the editor from highlighting the newly added whitespace
+	// 3. If only leading whitespace was added or replaced into the document, we'll need to republish to prevent the editor from reporting the newly added whitespace
 	let (is_leading_replace, is_leading_whitespace_add) = if change_end == diag_start {
 		(!is_pure_insert, change.inserted_is_whitespace)
 	}
@@ -192,7 +192,7 @@ fn shiftem_diagnostic(change: &DocumentChange, tracked_diagnostic: &mut TrackedD
 		diag_range.start = shiftem_lsp_position(diag_start, change);
 		diag_range.end = shiftem_lsp_position(diag_end, change);
 
-		// Let's also "invalidate" for these ~~nuts~~ two, otherwise the editor might still highlight the wrong thing
+		// Let's also "invalidate" for these ~~nuts~~ two, otherwise the editor might still report the wrong thing
 		return is_leading_replace || is_leading_whitespace_add;
 	}
 
