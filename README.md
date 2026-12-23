@@ -6,7 +6,7 @@ This is a language server around PHPStan's regular CLI, enabling any LSP-compati
 
 * Report errors from PHPStan as diagnostics, with scans running **only on save**. Any edits are tracked and the diagnostics are updated accordingly, but no actual scans are triggered until the next save.
 * Can include the relevant documentation link for known error identifiers, which is **opt-in** because it requires some config from the editor.
-* Code actions to easily suppress diagnostics by inserting `@phpstan-ignore` comments, or extending existing ones. Ignores that are added but **not saved** during a scan will remain in effect, rather than reactivating the diagnostics afterwards.
+* Code actions to easily suppress diagnostics by inserting `@phpstan-ignore` comments, or extending existing ones. Ignores that are added but **not saved** during a scan will remain in effect, rather than reactivating the diagnostics afterwards. Note that any PHPStan rule can forbid being ignored and we'll honour that.
 * Runs at most 4 scans concurrently, since PHPStan can be pretty heavy. Other scans wait in a queue, and saving again while a scan is queued or running moves the new scan to the back.
 * Configurable timeout, configuration file, PHP memory limit and PHPStan level (which takes precedence over what's in `phpstan.neon`).
 
