@@ -8,7 +8,7 @@ jobs:
   ren0vatem:
     runs-on: docker
     container:
-      image: ghcr.io/renovatebot/renovate:44
+      image: ghcr.io/renovatebot/renovate:45
     steps:
       - id: renovate
         name: Run Renovate
